@@ -55,7 +55,7 @@ final readonly class NoAssertCallsRule implements Rule
         if (
             !$node->name instanceof Name
             || $node->isFirstClassCallable()
-            || $this->reflectionProvider->resolveFunctionName($node->name, $scope) !== 'assert'
+            || strtolower($this->reflectionProvider->resolveFunctionName($node->name, $scope) ?? '') !== 'assert'
         ) {
             return [];
         }

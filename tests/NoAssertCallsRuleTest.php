@@ -62,6 +62,19 @@ class NoAssertCallsRuleTest extends RuleTestCase
         ]);
     }
 
+    public function test_phps_assert_is_reported_however_its_name_is_written(): void
+    {
+        $this->analyse([__DIR__ . '/data/spellings.php'], [
+            [self::unproven('$this->count > 0'), 13, self::OTHERWISE_TIP],
+            [self::unproven('$this->count > 1'), 14, self::OTHERWISE_TIP],
+        ]);
+    }
+
+    public function test_a_function_or_method_of_this_project_named_assert_is_allowed(): void
+    {
+        $this->analyse([__DIR__ . '/data/other-asserts.php'], []);
+    }
+
     #[Override]
     public static function getAdditionalConfigFiles(): array
     {
