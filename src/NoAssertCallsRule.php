@@ -53,21 +53,23 @@ final readonly class NoAssertCallsRule implements Rule
             return [];
         }
 
-        $condition = $this->exprPrinter->printExpr($args[0]->value);
+        $condition = $args[0]->value;
+        $printed = $this->exprPrinter->printExpr($condition);
 
-        return [
-            RuleErrorBuilder::message(sprintf(
+        $error = $scope->getType($condition)->isTrue()->yes()
+            ? RuleErrorBuilder::message(sprintf('`assert()` claims `%s`, which PHPStan already proves.', $printed))
+                ->tip('Delete the `assert()` call.')
+            : RuleErrorBuilder::message(sprintf(
                 "PHPStan can't prove `%s`, so this `assert()` claims it unchecked, and PHP may not run it at all (`zend.assertions=-1`).",
-                $condition,
+                $printed,
             ))
-                ->identifier('assert.call')
                 ->tip(
                     "If the value comes from this project's code, give that code a type that says it "
                     . "(a parameter's `@param`, a function's `@return`, a property's `@var`), which PHPStan checks, "
                     . 'and delete the `assert()`. If it comes from outside the program, check it in the factory method '
                     . 'that parses it, and return a Result. ' . self::NO_THROW,
-                )
-                ->build(),
-        ];
+                );
+
+        return [$error->identifier('assert.call')->build()];
     }
 }

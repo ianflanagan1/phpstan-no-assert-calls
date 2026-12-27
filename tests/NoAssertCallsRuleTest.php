@@ -29,6 +29,13 @@ class NoAssertCallsRuleTest extends RuleTestCase
         ]);
     }
 
+    public function test_an_assert_whose_condition_phpstan_already_proves_is_reported_for_deletion(): void
+    {
+        $this->analyse([__DIR__ . '/data/proven-condition.php'], [
+            ['`assert()` claims `$n > 0`, which PHPStan already proves.', 12, 'Delete the `assert()` call.'],
+        ]);
+    }
+
     private const string NO_THROW = "Don't replace it with a check that throws.";
 
     #[Override]
