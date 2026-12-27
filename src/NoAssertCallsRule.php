@@ -7,9 +7,16 @@ namespace IanFlanagan\PhpstanRules\NoAssertCalls;
 use Override;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\NullsafeMethodCall;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\Printer\ExprPrinter;
 use PHPStan\Reflection\ParameterReflection;
@@ -18,6 +25,7 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\NeverType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
 
 /**
  * Reports every call of assert(): PHPStan takes its condition as true from then on, and PHP may not
@@ -68,14 +76,28 @@ final readonly class NoAssertCallsRule implements Rule
                 "PHPStan can't prove `%s`, so this `assert()` claims it unchecked, and PHP may not run it at all (`zend.assertions=-1`).",
                 $printed,
             ))
-                ->tip(self::unprovenTip($condition, $scope) . ' ' . self::NO_THROW);
+                ->tip($this->unprovenTip($node, $condition, $scope) . ' ' . self::NO_THROW);
 
         return [$error->identifier('assert.call')->build()];
     }
 
-    private static function unprovenTip(Expr $condition, Scope $scope): string
+    private function unprovenTip(FuncCall $assert, Expr $condition, Scope $scope): string
     {
         $assertedScope = $scope->filterByTruthyValue($condition);
+
+        foreach (self::producedValues($assert, $condition) as [$value, $call]) {
+            $narrowed = self::narrowedType($value, $scope, $assertedScope);
+
+            if ($narrowed === null || $narrowed->isTrue()->yes() || $narrowed->isFalse()->yes()) {
+                continue;
+            }
+
+            $tip = $this->callTip($call, $narrowed, $scope);
+
+            if ($tip !== null) {
+                return $tip;
+            }
+        }
 
         foreach (self::parameterNames($scope) as $name) {
             $narrowed = self::narrowedType(new Variable($name), $scope, $assertedScope);
@@ -94,6 +116,105 @@ final readonly class NoAssertCallsRule implements Rule
             . "(a parameter's `@param`, a function's `@return`, a property's `@var`), which PHPStan checks, "
             . 'and delete the `assert()`. If it comes from outside the program, check it in the factory method '
             . 'that parses it, and return a Result.';
+    }
+
+    /**
+     * Each value the condition tests that a call is known to produce, paired with that call: a variable the
+     * statement just before assigned from a call, then each call inside the condition
+     *
+     * @return list<array{Expr, CallLike}>
+     */
+    private static function producedValues(FuncCall $assert, Expr $condition): array
+    {
+        $produced = [];
+        $assignment = $assert->getAttribute(PrecedingAssignmentVisitor::ATTRIBUTE);
+
+        if ($assignment instanceof Assign && $assignment->expr instanceof CallLike) {
+            $produced[] = [$assignment->var, $assignment->expr];
+        }
+
+        foreach (new NodeFinder()->findInstanceOf($condition, CallLike::class) as $call) {
+            if ($call !== $condition) {
+                $produced[] = [$call, $call];
+            }
+        }
+
+        return $produced;
+    }
+
+    /**
+     * The fix for a value that $call returns and the assert() narrows to $narrowed, or null where PHPStan
+     * can't tell which function or method $call calls
+     */
+    private function callTip(CallLike $call, Type $narrowed, Scope $scope): ?string
+    {
+        $callee = $this->callee($call, $scope);
+
+        if ($callee === null) {
+            return null;
+        }
+
+        [$name, $kind, $isBuiltin, $fileName] = $callee;
+
+        if (!$isBuiltin && !str_contains(str_replace('\\', '/', $fileName ?? ''), '/vendor/')) {
+            return sprintf(
+                'Give `%s` a return type that says it, such as the PHPDoc `@return %s`, which PHPStan checks '
+                . 'against its body, and delete the `assert()`.',
+                $name,
+                $narrowed->toPhpDocNode(),
+            );
+        }
+
+        return sprintf(
+            '`%s` is %s %s, so check the value where it enters the program: in an adapter, pass it to a value '
+            . "object's factory method that checks it and returns a Result, and delete the `assert()`.",
+            $name,
+            $isBuiltin ? "PHP's" : "a package's",
+            $kind,
+        );
+    }
+
+    /**
+     * The name of the function or method $call calls, whether it is a function or a method, whether it is
+     * built into PHP, and the file that declares it
+     *
+     * @return array{string, 'function'|'method', bool, ?string}|null
+     */
+    private function callee(CallLike $call, Scope $scope): ?array
+    {
+        if ($call instanceof FuncCall) {
+            if (!$call->name instanceof Name || !$this->reflectionProvider->hasFunction($call->name, $scope)) {
+                return null;
+            }
+
+            $function = $this->reflectionProvider->getFunction($call->name, $scope);
+
+            return [$function->getName() . '()', 'function', $function->isBuiltin(), $function->getFileName()];
+        }
+
+        $method = match (true) {
+            ($call instanceof MethodCall || $call instanceof NullsafeMethodCall) && $call->name instanceof Identifier
+                => $scope->getMethodReflection(
+                    TypeCombinator::removeNull($scope->getType($call->var)),
+                    $call->name->toString(),
+                ),
+            $call instanceof StaticCall && $call->class instanceof Name && $call->name instanceof Identifier
+                => $scope->getMethodReflection($scope->resolveTypeByName($call->class), $call->name->toString()),
+            default => null,
+        };
+
+        if ($method === null) {
+            return null;
+        }
+
+        $class = $method->getDeclaringClass();
+
+        return [
+            $class->getName() . '::' . $method->getName() . '()',
+            'method',
+            $class->isBuiltin(),
+            $class->getFileName(),
+        ];
     }
 
     /**

@@ -46,6 +46,28 @@ class NoAssertCallsRuleTest extends RuleTestCase
         ]);
     }
 
+    public function test_an_assert_that_narrows_what_a_call_of_this_project_returns_names_the_return_type_that_says_it(): void
+    {
+        $counter = 'IanFlanagan\\PhpstanRules\\NoAssertCalls\\Tests\\data\\CallCondition\\Counter';
+
+        $this->analyse([__DIR__ . '/data/call-condition.php'], [
+            [self::unproven('$next > 0'), 37, self::returnTip("$counter::next()", 'int<1, max>')],
+            [self::unproven('$counter->next() > 0'), 42, self::returnTip("$counter::next()", 'int<1, max>')],
+            [self::unproven('$start > 0'), 48, self::returnTip("$counter::start()", 'int<1, max>')],
+            [self::unproven('nextId() > 0'), 53, self::returnTip('IanFlanagan\\PhpstanRules\\NoAssertCalls\\Tests\\data\\CallCondition\\nextId()', 'int<1, max>')],
+            [self::unproven('is_array($data)'), 59, self::outsideTip("`json_decode()` is PHP's function")],
+            [self::unproven('is_string($response)'), 65, self::outsideTip("`Acme\\Client::fetch()` is a package's method")],
+            [self::unproven('$next > 0'), 72, self::OTHERWISE_TIP],
+            [self::unproven('$counter->isReady()'), 77, self::OTHERWISE_TIP],
+        ]);
+    }
+
+    #[Override]
+    public static function getAdditionalConfigFiles(): array
+    {
+        return [...parent::getAdditionalConfigFiles(), __DIR__ . '/../rules.neon'];
+    }
+
     #[Override]
     protected function getRule(): Rule
     {
@@ -59,6 +81,18 @@ class NoAssertCallsRuleTest extends RuleTestCase
     {
         return "Give `\$$name` a type that says it, such as the PHPDoc `@param $type \$$name`, which PHPStan checks "
             . 'at every call, and delete the `assert()`. ' . self::NO_THROW;
+    }
+
+    private static function returnTip(string $callee, string $type): string
+    {
+        return "Give `$callee` a return type that says it, such as the PHPDoc `@return $type`, which PHPStan checks "
+            . 'against its body, and delete the `assert()`. ' . self::NO_THROW;
+    }
+
+    private static function outsideTip(string $callee): string
+    {
+        return "$callee, so check the value where it enters the program: in an adapter, pass it to a value object's "
+            . 'factory method that checks it and returns a Result, and delete the `assert()`. ' . self::NO_THROW;
     }
 
     private static function unproven(string $condition): string
