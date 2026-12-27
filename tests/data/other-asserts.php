@@ -21,3 +21,8 @@ final class Checker
         return assert($n > 0) && $this->assert($n > 1);
     }
 }
+
+function firstClassCallable(): \Closure
+{
+    return \assert(...);
+}

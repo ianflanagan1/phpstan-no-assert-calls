@@ -46,7 +46,7 @@ class NoAssertCallsRuleTest extends RuleTestCase
         ]);
     }
 
-    public function test_an_assert_that_narrows_what_a_call_of_this_project_returns_names_the_return_type_that_says_it(): void
+    public function test_an_assert_on_what_a_call_returns_names_the_return_type_or_the_boundary_that_says_it(): void
     {
         $counter = 'IanFlanagan\\PhpstanRules\\NoAssertCalls\\Tests\\data\\CallCondition\\Counter';
 
@@ -59,6 +59,8 @@ class NoAssertCallsRuleTest extends RuleTestCase
             [self::unproven('is_string($response)'), 65, self::outsideTip("`Acme\\Client::fetch()` is a package's method")],
             [self::unproven('$next > 0'), 72, self::OTHERWISE_TIP],
             [self::unproven('$counter->isReady()'), 77, self::OTHERWISE_TIP],
+            [self::unproven('$next > 0'), 87, self::OTHERWISE_TIP],
+            [self::unproven('$next > 0'), 94, self::OTHERWISE_TIP],
         ]);
     }
 
@@ -70,7 +72,7 @@ class NoAssertCallsRuleTest extends RuleTestCase
         ]);
     }
 
-    public function test_a_function_or_method_of_this_project_named_assert_is_allowed(): void
+    public function test_a_function_or_method_of_this_project_named_assert_and_a_first_class_callable_of_phps_are_allowed(): void
     {
         $this->analyse([__DIR__ . '/data/other-asserts.php'], []);
     }

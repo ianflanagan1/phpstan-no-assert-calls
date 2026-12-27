@@ -76,3 +76,21 @@ function testsACall(Counter $counter): void
 {
     assert($counter->isReady());
 }
+
+function assignedInsideABlock(Counter $counter, bool $early): void
+{
+    if ($early) {
+        $next = $counter->next();
+    } else {
+        $next = 1;
+    }
+    assert($next > 0);
+}
+
+function assertedInsideABlock(Counter $counter, bool $early): void
+{
+    $next = $counter->next();
+    if ($early) {
+        assert($next > 0);
+    }
+}
