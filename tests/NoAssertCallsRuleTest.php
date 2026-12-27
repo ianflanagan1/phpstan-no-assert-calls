@@ -64,6 +64,26 @@ class NoAssertCallsRuleTest extends RuleTestCase
         ]);
     }
 
+    public function test_an_assert_on_a_parameter_the_function_may_have_written_before_it_falls_through_to_the_other_fixes(): void
+    {
+        $this->analyse([__DIR__ . '/data/written-parameter.php'], [
+            [self::unproven('$n > 0'), 11, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 18, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 24, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 31, self::OTHERWISE_TIP],
+            [self::unproven('$items !== []'), 37, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 46, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 57, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 63, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 72, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 78, self::OTHERWISE_TIP],
+            [self::unproven('($n -= 1) > 0'), 83, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 88, self::parameterTip('n', 'int<1, max>')],
+            [self::unproven('$n > 0'), 100, self::OTHERWISE_TIP],
+            [self::unproven('$n > 0'), 106, self::OTHERWISE_TIP],
+        ]);
+    }
+
     public function test_phps_assert_is_reported_however_its_name_is_written(): void
     {
         $this->analyse([__DIR__ . '/data/spellings.php'], [

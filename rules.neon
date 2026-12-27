@@ -3,6 +3,10 @@ services:
         class: IanFlanagan\PhpstanRules\NoAssertCalls\PrecedingAssignmentVisitor
         tags:
             - phpstan.parser.richParserNodeVisitor
+    -
+        class: IanFlanagan\PhpstanRules\NoAssertCalls\WrittenVariablesVisitor
+        tags:
+            - phpstan.parser.richParserNodeVisitor
 
 rules:
     - IanFlanagan\PhpstanRules\NoAssertCalls\NoAssertCallsRule

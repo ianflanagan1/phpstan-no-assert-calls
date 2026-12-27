@@ -99,7 +99,7 @@ final readonly class NoAssertCallsRule implements Rule
             }
         }
 
-        foreach (self::parameterNames($scope) as $name) {
+        foreach (self::unwrittenParameterNames($assert, $scope) as $name) {
             $narrowed = self::narrowedType(new Variable($name), $scope, $assertedScope);
 
             if ($narrowed !== null) {
@@ -215,6 +215,23 @@ final readonly class NoAssertCallsRule implements Rule
             $class->isBuiltin(),
             $class->getFileName(),
         ];
+    }
+
+    /**
+     * The names of the parameters of the innermost function, method or closure the scope is in that it
+     * can't have written by the end of the assert() call; where that isn't known, none
+     *
+     * @return list<string>
+     */
+    private static function unwrittenParameterNames(FuncCall $assert, Scope $scope): array
+    {
+        $written = $assert->getAttribute(WrittenVariablesVisitor::ATTRIBUTE);
+
+        if (!is_array($written) || in_array(WrittenVariablesVisitor::ANY_VARIABLE, $written, true)) {
+            return [];
+        }
+
+        return array_values(array_diff(self::parameterNames($scope), array_filter($written, is_string(...))));
     }
 
     /**

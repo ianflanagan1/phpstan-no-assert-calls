@@ -61,7 +61,7 @@ assert(is_array($data));
 
 ### A condition on a parameter
 
-A parameter of the innermost function, method or closure the `assert()` is in, whose type the `assert()` would narrow.
+A parameter of the innermost function, method or closure the `assert()` is in, whose type the `assert()` would narrow, and which that function can't have written by the end of the `assert()` call. Any assignment to it, compound assignment, `++` or `--`, reference to it (`&$n`, `use (&$n)`), passing it bare to a call (which may take it by reference), use as a `foreach`, `list()`, `catch`, `static` or `global` target, `unset()`, `extract()` or a variable variable counts as a write, and the tip falls through to the next case.
 
 ```php
 function half(int $n): int
