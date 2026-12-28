@@ -133,7 +133,9 @@ final readonly class NoAssertCallsRule implements Rule
             $produced[] = [$assignment->var, $assignment->expr];
         }
 
-        foreach (new NodeFinder()->findInstanceOf($condition, CallLike::class) as $call) {
+        $finder = new NodeFinder();
+
+        foreach ($finder->findInstanceOf($condition, CallLike::class) as $call) {
             if ($call !== $condition) {
                 $produced[] = [$call, $call];
             }

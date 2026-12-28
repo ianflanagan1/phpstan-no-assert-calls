@@ -105,9 +105,10 @@ final class WrittenVariablesVisitor extends NodeVisitorAbstract
         };
 
         $names = [];
+        $finder = new NodeFinder();
 
         foreach ($targets as $target) {
-            foreach (new NodeFinder()->findInstanceOf($target, Variable::class) as $variable) {
+            foreach ($finder->findInstanceOf($target, Variable::class) as $variable) {
                 $names[] = is_string($variable->name) ? $variable->name : self::ANY_VARIABLE;
             }
         }
